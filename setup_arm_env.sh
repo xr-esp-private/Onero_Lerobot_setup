@@ -2,13 +2,14 @@
 # setup_arm_env.sh — 主臂环境一键部署
 #
 # 流程：
-#   [1/5] 安装前置依赖（含 Python 虚拟环境、ffmpeg/libav 视频依赖）
-#   [2/5] 部署 Zenoh（Router 级联，PC 网线直连机器人）
-#   [3/5] 安装 LeRobot Python 环境：
+#   [1/6] 安装前置依赖（含 Python 虚拟环境、ffmpeg/libav 视频依赖）
+#   [2/6] 部署 Zenoh（Router 级联，PC 网线直连机器人）
+#   [3/6] 安装 LeRobot Python 环境：
 #         venv + CUDA 12.8 PyTorch + GitHub 源码适配器 + MuJoCo
-#   [4/5] 左右臂 USB-CAN 固定端口映射已跳过（configure_usb_can 保留，默认不执行）：
+#   [4/6] 左右臂 USB-CAN 固定端口映射已跳过（configure_usb_can 保留，默认不执行）：
 #         udev 规则改由后续自有程序处理，安装过程不再要求拔插匹配。
-#   [5/5] 安装主臂运行时到 ~/robot-h1，并生成 ~/.local/bin/arm_record_node
+#   [5/6] 安装主臂运行时到 ~/robot-h1，并生成 ~/.local/bin/arm_record_node
+#   [6/6] 拉取 xr-h1-lerobot 最新源码，装进官方 Python 并启动网页服务
 #
 # 用法（在本脚本所在目录执行）：
 #   chmod +x setup_arm_env.sh
@@ -24,6 +25,9 @@
 #   LEROBOT_SRC_DIR=...   从本地源码目录安装（离线调试用）
 #   H1_IP=10.42.0.2       机器人 end1 地址（网线直连默认固定）
 #   ACM_WAIT_SECONDS=15   插入设备后等待枚举的最长时间（秒），默认 15
+#   SKIP_XR=1             跳过 xr-h1-lerobot
+#   XR_H1_NO_SERVICE=1    只安装 xr-h1-lerobot，不写 systemd、不启动
+#   XR_H1_ROOT=...        xr-h1-lerobot 目录，默认 ~/xr-h1-lerobot
 
 set -euo pipefail
 
@@ -945,6 +949,30 @@ verify_environment() {
         chk_fail "缺少主臂运行时目录 ${HOME}/robot-h1/install"
     fi
 
+    # xr-h1-lerobot
+    if [[ "${SKIP_XR:-0}" == "1" ]]; then
+        chk_warn "xr-h1-lerobot 已跳过（SKIP_XR=1）"
+    else
+        local xr_root="${XR_H1_ROOT:-$HOME/xr-h1-lerobot}"
+        if [[ -f "${xr_root}/tools/setup.py" ]]; then
+            chk_ok "xr-h1-lerobot 源码：${xr_root}"
+        else
+            chk_fail "缺少 xr-h1-lerobot：${xr_root}"
+        fi
+        if [[ -f "${xr_root}/frontend/dist/index.html" ]]; then
+            chk_ok "网页已构建：${xr_root}/frontend/dist"
+        else
+            chk_fail "网页未构建：${xr_root}/frontend/dist"
+        fi
+        if [[ "${XR_H1_NO_SERVICE:-0}" == "1" ]]; then
+            chk_warn "未安装 xr-lerobot 服务（XR_H1_NO_SERVICE=1）"
+        elif systemctl --user is-active --quiet xr-lerobot 2>/dev/null; then
+            chk_ok "用户服务 xr-lerobot 运行中（网页端口 8092）"
+        else
+            chk_fail "用户服务 xr-lerobot 未运行"
+        fi
+    fi
+
     # Python / LeRobot / GPU
     if [[ "${SKIP_PYTHON:-0}" == "1" ]]; then
         chk_warn "Python 环境检测已跳过（SKIP_PYTHON=1）"
@@ -1066,6 +1094,7 @@ main() {
     # configure_usb_can
     log "已跳过左右臂 USB-CAN 端口映射，由后续程序自行处理。"
     install_runtime
+    bash "${SCRIPT_DIR}/install_xr_h1_lerobot.sh"
 
     log "========== 部署完成 =========="
     # printf '  左臂固定端口：%s  (KERNELS=="%s")\n' "${LEFT_DEV}" "${LEFT_KERNELS}"
@@ -1073,6 +1102,12 @@ main() {
     # printf '  验证命令：ls -l /dev/ttyMasterCAN*\n'
     printf '  USB-CAN 端口映射已跳过，由后续程序处理。\n'
     printf '  主臂程序：arm_record_node（LeRobot 连接机器人时自动启动）\n'
+    if [[ "${SKIP_XR:-0}" != "1" ]]; then
+        printf '  XR 示教平台：%s\n' "${XR_H1_ROOT:-$HOME/xr-h1-lerobot}"
+        if [[ "${XR_H1_NO_SERVICE:-0}" != "1" ]]; then
+            printf '  网页端口：8092\n'
+        fi
+    fi
     if [[ "${SKIP_PYTHON:-0}" != "1" ]]; then
         printf '  LeRobot 环境：%s\n' "${H1_LEROBOT_VENV}"
         printf '  激活：source %s/bin/activate\n' "${H1_LEROBOT_VENV}"
