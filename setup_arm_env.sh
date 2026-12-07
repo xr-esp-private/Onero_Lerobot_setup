@@ -9,7 +9,7 @@
 #   [4/6] 左右臂 USB-CAN 固定端口映射已跳过（configure_usb_can 保留，默认不执行）：
 #         udev 规则改由后续自有程序处理，安装过程不再要求拔插匹配。
 #   [5/6] 安装主臂运行时到 ~/robot-h1，并生成 ~/.local/bin/arm_record_node
-#   [6/6] 拉取 xr-h1-lerobot 最新源码，装进官方 Python 并启动网页服务
+#   [6/6] 安装已发布的 xr-h1-lerobot（最新 Release，含已构建网页）
 #
 # 用法（在本脚本所在目录执行）：
 #   chmod +x setup_arm_env.sh
@@ -26,6 +26,7 @@
 #   H1_IP=10.42.0.2       机器人 end1 地址（网线直连默认固定）
 #   ACM_WAIT_SECONDS=15   插入设备后等待枚举的最长时间（秒），默认 15
 #   SKIP_XR=1             跳过 xr-h1-lerobot
+#   XR_H1_TAG=v1.2.3      安装指定 Release；不写则用最新
 #   XR_H1_NO_SERVICE=1    只安装 xr-h1-lerobot，不写 systemd、不启动
 #   XR_H1_ROOT=...        xr-h1-lerobot 目录，默认 ~/xr-h1-lerobot
 
@@ -955,14 +956,14 @@ verify_environment() {
     else
         local xr_root="${XR_H1_ROOT:-$HOME/xr-h1-lerobot}"
         if [[ -f "${xr_root}/tools/setup.py" ]]; then
-            chk_ok "xr-h1-lerobot 源码：${xr_root}"
+            chk_ok "xr-h1-lerobot 已安装：${xr_root}"
         else
             chk_fail "缺少 xr-h1-lerobot：${xr_root}"
         fi
         if [[ -f "${xr_root}/frontend/dist/index.html" ]]; then
-            chk_ok "网页已构建：${xr_root}/frontend/dist"
+            chk_ok "发布包网页：${xr_root}/frontend/dist"
         else
-            chk_fail "网页未构建：${xr_root}/frontend/dist"
+            chk_fail "发布包缺少网页：${xr_root}/frontend/dist"
         fi
         if [[ "${XR_H1_NO_SERVICE:-0}" == "1" ]]; then
             chk_warn "未安装 xr-lerobot 服务（XR_H1_NO_SERVICE=1）"
