@@ -26,9 +26,6 @@
 #   H1_IP=10.42.0.2       机器人 end1 地址（网线直连默认固定）
 #   ACM_WAIT_SECONDS=15   插入设备后等待枚举的最长时间（秒），默认 15
 #   SKIP_XR=1             跳过 xr-h1-lerobot
-#   XR_H1_TAG=v1.2.3      安装指定 Release；不写则用最新
-#   XR_H1_NO_SERVICE=1    只安装 xr-h1-lerobot，不写 systemd、不启动
-#   XR_H1_ROOT=...        xr-h1-lerobot 目录，默认 ~/xr-h1-lerobot
 
 set -euo pipefail
 
@@ -950,11 +947,11 @@ verify_environment() {
         chk_fail "缺少主臂运行时目录 ${HOME}/robot-h1/install"
     fi
 
-    # xr-h1-lerobot
+    # xr-h1-lerobot（与 README 一致：Release 安装包 + 用户服务）
     if [[ "${SKIP_XR:-0}" == "1" ]]; then
         chk_warn "xr-h1-lerobot 已跳过（SKIP_XR=1）"
     else
-        local xr_root="${XR_H1_ROOT:-$HOME/xr-h1-lerobot}"
+        local xr_root="${HOME}/xr-h1-lerobot"
         if [[ -f "${xr_root}/tools/setup.py" ]]; then
             chk_ok "xr-h1-lerobot 已安装：${xr_root}"
         else
@@ -965,9 +962,7 @@ verify_environment() {
         else
             chk_fail "发布包缺少网页：${xr_root}/frontend/dist"
         fi
-        if [[ "${XR_H1_NO_SERVICE:-0}" == "1" ]]; then
-            chk_warn "未安装 xr-lerobot 服务（XR_H1_NO_SERVICE=1）"
-        elif systemctl --user is-active --quiet xr-lerobot 2>/dev/null; then
+        if systemctl --user is-active --quiet xr-lerobot 2>/dev/null; then
             chk_ok "用户服务 xr-lerobot 运行中（网页端口 8092）"
         else
             chk_fail "用户服务 xr-lerobot 未运行"
@@ -1104,10 +1099,8 @@ main() {
     printf '  USB-CAN 端口映射已跳过，由后续程序处理。\n'
     printf '  主臂程序：arm_record_node（LeRobot 连接机器人时自动启动）\n'
     if [[ "${SKIP_XR:-0}" != "1" ]]; then
-        printf '  XR 示教平台：%s\n' "${XR_H1_ROOT:-$HOME/xr-h1-lerobot}"
-        if [[ "${XR_H1_NO_SERVICE:-0}" != "1" ]]; then
-            printf '  网页端口：8092\n'
-        fi
+        printf '  XR 示教平台：%s\n' "${HOME}/xr-h1-lerobot"
+        printf '  网页端口：8092\n'
     fi
     if [[ "${SKIP_PYTHON:-0}" != "1" ]]; then
         printf '  LeRobot 环境：%s\n' "${H1_LEROBOT_VENV}"
