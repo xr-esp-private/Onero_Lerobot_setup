@@ -6,10 +6,8 @@
 #   [2/5] 部署 Zenoh（Router 级联，PC 网线直连机器人）
 #   [3/5] 安装 LeRobot Python 环境：
 #         venv + CUDA 12.8 PyTorch + GitHub 源码适配器 + MuJoCo
-#   [4/5] 交互式配置左右臂 USB-CAN 固定端口：
-#         插左臂 -> 自动检测新增 /dev/ttyACM* -> 写入 usbcan.rules 的 ttyMasterCANL
-#         插右臂 -> 自动检测新增 /dev/ttyACM* -> 写入 usbcan.rules 的 ttyMasterCANR
-#         自动安装规则并 reload，生成 /dev/ttyMasterCANL 与 /dev/ttyMasterCANR
+#   [4/5] 左右臂 USB-CAN 固定端口映射已跳过（configure_usb_can 保留，默认不执行）：
+#         udev 规则改由后续自有程序处理，安装过程不再要求拔插匹配。
 #   [5/5] 安装主臂运行时到 ~/robot-h1，并生成 ~/.local/bin/arm_record_node
 #
 # 用法（在本脚本所在目录执行）：
@@ -918,20 +916,21 @@ verify_environment() {
         chk_warn "无法连接 ${H1_IP}:7447（检查网线直连与机器人电源）"
     fi
 
-    # USB-CAN udev 与设备
-    if [[ -f /etc/udev/rules.d/usbcan.rules ]]; then
-        chk_ok "USB-CAN udev 规则已安装"
-    else
-        chk_fail "缺少 /etc/udev/rules.d/usbcan.rules"
-    fi
-    local dev
-    for dev in /dev/ttyMasterCANL /dev/ttyMasterCANR; do
-        if [[ -e "${dev}" ]]; then
-            chk_ok "设备存在：${dev}"
-        else
-            chk_warn "未检测到 ${dev}（重新拔插对应 USB-CAN 后重试）"
-        fi
-    done
+    # USB-CAN udev 与设备改由后续程序处理，安装脚本不再检查。
+    # if [[ -f /etc/udev/rules.d/usbcan.rules ]]; then
+    #     chk_ok "USB-CAN udev 规则已安装"
+    # else
+    #     chk_fail "缺少 /etc/udev/rules.d/usbcan.rules"
+    # fi
+    # local dev
+    # for dev in /dev/ttyMasterCANL /dev/ttyMasterCANR; do
+    #     if [[ -e "${dev}" ]]; then
+    #         chk_ok "设备存在：${dev}"
+    #     else
+    #         chk_warn "未检测到 ${dev}（重新拔插对应 USB-CAN 后重试）"
+    #     fi
+    # done
+    chk_warn "已跳过 USB-CAN udev 映射检查，由后续程序处理"
 
     # 主臂程序
     local arm_entry="${HOME}/.local/bin/arm_record_node"
@@ -1063,13 +1062,16 @@ main() {
     install_dependencies
     deploy_zenoh
     install_lerobot_python
-    configure_usb_can
+    # 左右臂 USB-CAN udev 映射改由后续自有程序处理，安装时不再交互匹配。
+    # configure_usb_can
+    log "已跳过左右臂 USB-CAN 端口映射，由后续程序自行处理。"
     install_runtime
 
     log "========== 部署完成 =========="
-    printf '  左臂固定端口：%s  (KERNELS=="%s")\n' "${LEFT_DEV}" "${LEFT_KERNELS}"
-    printf '  右臂固定端口：%s  (KERNELS=="%s")\n' "${RIGHT_DEV}" "${RIGHT_KERNELS}"
-    printf '  验证命令：ls -l /dev/ttyMasterCAN*\n'
+    # printf '  左臂固定端口：%s  (KERNELS=="%s")\n' "${LEFT_DEV}" "${LEFT_KERNELS}"
+    # printf '  右臂固定端口：%s  (KERNELS=="%s")\n' "${RIGHT_DEV}" "${RIGHT_KERNELS}"
+    # printf '  验证命令：ls -l /dev/ttyMasterCAN*\n'
+    printf '  USB-CAN 端口映射已跳过，由后续程序处理。\n'
     printf '  主臂程序：arm_record_node（LeRobot 连接机器人时自动启动）\n'
     if [[ "${SKIP_PYTHON:-0}" != "1" ]]; then
         printf '  LeRobot 环境：%s\n' "${H1_LEROBOT_VENV}"
